@@ -80,64 +80,46 @@ end
 log("✅ UI OK")
 
 --// ============================================================
---//  LOAD ALL FEATURES
---// ============================================================
-local Features = {
-    -- Combat
-    SilentAim = loadModule("features.silentaim"),
-    Fling     = loadModule("features.fling"),
-    Murderer  = loadModule("features.murderer"),
-    AutoFarm  = loadModule("features.autofarm"),
-
-    -- Visual
-    ESP       = loadModule("features.esp"),
-    FOV       = loadModule("features.fov"),
-
-    -- Movement
-    Speed     = loadModule("features.speed"),
-    Noclip    = loadModule("features.noclip"),
-    AutoGun   = loadModule("features.autogun"),
-    Fly       = loadModule("features.fly"),
-    InfJump   = loadModule("features.infjump"),
-
-    -- Other
-    Animation = loadModule("features.animation"),
+-- Only local utilities are loaded. Blocked entries never fetch source.
+local catalog = {
+    { "SilentAim", "Aimbot", "Silent Aim", "Target assistance", false },
+    { "Murderer", "Murderer", "Murderer", "Player attacks", false },
+    { "Fling", "Fling", "Fling", "Player displacement", false },
+    { "ESP", "Visuals", "ESP", "Player highlights and labels" },
+    { "FOV", "Visuals", "Field of view", "Camera angle", {"Degrees",20,120,100,"setValue"} },
+    { "Fly", "Movement", "Fly", "Free movement in the air", {"Flight speed",10,200,60,"setSpeed"} },
+    { "InfJump", "Movement", "Infinite jump", "Jump again while airborne" },
+    { "AntiFling", "Movement", "Anti-fling", "Limit sudden velocity changes", {"Velocity limit",50,800,220,"setLimit"} },
+    { "Noclip", "Movement", "Noclip", "Toggle character collisions" },
+    { "AutoGun", "Movement", "Auto Gun", "Collect dropped items" },
+    { "AutoFarm", "Movement", "Auto Farm", "Collect nearby coins", {"Coin timeout (s)",1,10,3,"setKillDelay"} },
+    { "Speed", "Movement", "Speed", "Adjust walking speed", {"Walk speed",16,200,32,"setValue"} },
+    { "Animation", "Animation", "Animation packs", "Character movement styles" },
 }
 
---// ============================================================
---//  LOG FEATURES STATUS
---// ============================================================
-log("─────────────────────────────")
-log("SilentAim: "  .. type(Features.SilentAim))
-log("Fling: "      .. type(Features.Fling))
-log("Murderer: "   .. type(Features.Murderer))
-log("AutoFarm: "   .. type(Features.AutoFarm))
-log("ESP: "        .. type(Features.ESP))
-log("FOV: "        .. type(Features.FOV))
-log("Speed: "      .. type(Features.Speed))
-log("Noclip: "     .. type(Features.Noclip))
-log("AutoGun: "    .. type(Features.AutoGun))
-log("Fly: "        .. type(Features.Fly))
-log("InfJump: "    .. type(Features.InfJump))
-log("Animation: "  .. type(Features.Animation))
-log("─────────────────────────────")
-
--- Make Features global for debugging
-_G.TrustHubFeatures = Features
-
---// ============================================================
---//  INIT UI
---// ============================================================
-local ok, err = pcall(function()
-    UI:init(Features)
-end)
-
-if not ok then
-    log("❌ UI INIT FAIL: " .. tostring(err))
-    notify("TrustHub Error", "UI init: " .. tostring(err), 15)
-    return
+local cache = _G.TrustHubUtilityCache or {}
+_G.TrustHubUtilityCache = cache
+local features = {}
+for _, item in ipairs(catalog) do
+    local key = item[1]
+    if item[5] ~= false then
+        local feature = cache[key] or loadModule("features." .. key:lower())
+        if type(feature) == "table" then
+            cache[key] = feature
+            features[key] = feature
+        end
+    end
 end
 
-log("✅ UI INIT OK")
-log("=== ГОТОВО ===")
-notify("TrustHub v6.0", "Завантажено! F4 — меню", 5)
+local previous = _G.TrustHubWindow
+if previous and previous.destroy then previous:destroy() end
+_G.TrustHubFeatures = features
+_G.TrustHubWindow = UI
+local ok, err = pcall(UI.init, UI, features, catalog)
+if not ok then
+    if UI.destroy then UI:destroy() end
+    warn(err)
+    notify("TrustHub", "UI error: " .. tostring(err), 12)
+else
+    notify("TrustHub", "F4  •  Toggle menu", 4)
+end
